@@ -9,7 +9,7 @@
  *      PA2 -> USART2_TX (AF7)      PA3 -> USART2_RX (AF7)
  *      115200 baudios, 8 bits, sin paridad, 1 bit de parada
  *
- *  Recepcion por DMA, con el mismo esquema de la Tarea 3.
+ *  Recepcion por DMA.
  *
  *  USART2_RX = DMA1, stream 5, canal 4 (tabla de peticiones DMA1, RM0383).
  *  El DMA copia cada byte de USART2->DR a un bloque de memoria sin ocupar la

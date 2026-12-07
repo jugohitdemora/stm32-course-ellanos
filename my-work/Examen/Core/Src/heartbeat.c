@@ -7,8 +7,7 @@
  *          Parcial Taller 5 - NUCLEO-F411RE
  ******************************************************************************
  *
- *  El LED de estado es el LED2 del shield (verde), en PH1, igual que en la
- *  Tarea 1.
+ *  El LED de estado es el LED2 del shield (verde), en PH1.
  *
  *  TIM2 (32 bits, APB1) cuenta a 10 kHz: 1 cuenta = 0.1 ms.
  *      PSC = f_timer / 10 kHz - 1 = 100 MHz / 10 kHz - 1 = 9999
