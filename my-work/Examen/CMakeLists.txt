@@ -81,5 +81,6 @@ target_sources(${PROJECT_NAME} PRIVATE
   ${CMAKE_SOURCE_DIR}/Core/Src/mpu6050.c
   ${CMAKE_SOURCE_DIR}/Core/Src/inputs.c
   ${CMAKE_SOURCE_DIR}/Core/Src/capture.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/servo.c
   ${CMAKE_SOURCE_DIR}/Core/Src/app.c
 )

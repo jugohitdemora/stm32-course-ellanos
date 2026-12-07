@@ -10,6 +10,7 @@
  *  Parte 2: comandos por la consola, con recepcion por DMA.
  *  Parte 3: reloj de tiempo real DS1307 en el bus I2C 1.
  *  Parte 4: acelerometro MPU-6050, captura por rafaga.
+ *  Parte 5: servo en PC6 con PWM de TIM3.
  *
  *  El lazo principal espera una linea, la parte en comando y argumentos, y
  *  la ejecuta. Escriba help en la consola para ver los comandos.
@@ -25,6 +26,7 @@
 #include "ds1307.h"
 #include "i2c_bus.h"
 #include "mco.h"
+#include "servo.h"
 
 #define APP_PROMPT   "> "
 
@@ -40,6 +42,10 @@ void app_Init(void)
 	              (unsigned long)HAL_RCC_GetPCLK2Freq());
 	mco_Init();
 	app_StartRtc();
+	if (!servo_Init())
+	{
+		console_Print("error: el PWM del servo no inicio\r\n");
+	}
 	if (!capture_Init())
 	{
 		console_Print("error: el acelerometro no responde\r\n");

@@ -15,6 +15,8 @@
  *      rtc_setdate <d> <m> <a> pone la fecha (ano de 0 a 99)
  *      acc_capture             toma 512 muestras del acelerometro a 1 kHz
  *      acc_data                imprime las 512 muestras de la ultima rafaga
+ *      servo_pos <0..100>      posicion del servo en porcentaje del recorrido
+ *      servo_sweep             barrido de un extremo al otro y regreso
  *
  *  Un switch llama al manejador de cada comando. No se usan punteros a
  *  funcion (regla 9 de "The Power of 10").
@@ -23,11 +25,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include "stm32f4xx_hal.h"
 #include "capture.h"
 #include "commands.h"
 #include "console.h"
 #include "ds1307.h"
 #include "mco.h"
+#include "servo.h"
 
 static void commands_Help(void);
 static void commands_McoSource(const cmd_t *cmd);
@@ -38,6 +42,11 @@ static void commands_RtcSet(const cmd_t *cmd, bool set_date);
 static bool commands_ParseThree(const cmd_t *cmd, uint8_t *values);
 static void commands_AccCapture(void);
 static void commands_AccData(void);
+static void commands_ServoPos(const cmd_t *cmd);
+static void commands_ServoSweep(void);
+
+#define COMMANDS_SWEEP_STEP      5U     /* porcentaje por paso del barrido */
+#define COMMANDS_SWEEP_DELAY_MS  40U    /* dos periodos de PWM por paso    */
 
 void commands_Execute(const cmd_t *cmd)
 {
@@ -76,6 +85,12 @@ void commands_Execute(const cmd_t *cmd)
 		case CMD_ACC_DATA:
 			commands_AccData();
 			break;
+		case CMD_SERVO_POS:
+			commands_ServoPos(cmd);
+			break;
+		case CMD_SERVO_SWEEP:
+			commands_ServoSweep();
+			break;
 		case CMD_UNKNOWN:
 		default:
 			console_Print("error: comando desconocido '%s' (escriba help)\r\n", cmd->name);
@@ -95,6 +110,8 @@ static void commands_Help(void)
 	console_Print("  rtc_setdate <d> <m> <a>  pone la fecha, ano de 0 a 99\r\n");
 	console_Print("  acc_capture              toma 512 muestras a 1 kHz\r\n");
 	console_Print("  acc_data                 imprime la ultima rafaga\r\n");
+	console_Print("  servo_pos <0..100>       posicion del servo en porcentaje\r\n");
+	console_Print("  servo_sweep              barrido de ida y vuelta\r\n");
 }
 
 static void commands_RtcShow(bool show_date)
@@ -312,4 +329,43 @@ static void commands_AccData(void)
 		console_Print("%u,%ld,%ld,%ld\r\n", (unsigned)i, (long)capture_ToMilliG(sample.x),
 		              (long)capture_ToMilliG(sample.y), (long)capture_ToMilliG(sample.z));
 	}
+}
+
+static void commands_ServoPos(const cmd_t *cmd)
+{
+	uint32_t percent = 0U;
+
+	if ((cmd->argc != 1U) || (!cmd_ParseNumber(cmd->argv[0], &percent)))
+	{
+		console_Print("uso: servo_pos <0..100>\r\n");
+		return;
+	}
+	if (percent > SERVO_PERCENT_MAX)
+	{
+		console_Print("error: la posicion va de 0 a 100\r\n");
+		return;
+	}
+	servo_SetPercent((uint8_t)percent);
+	console_Print("servo en %lu %%\r\n", (unsigned long)percent);
+}
+
+/* Va de 0 a 100 y regresa a 0, en pasos de 5. Dura cerca de 1.7 s y al
+ * final vuelve a la posicion que tenia */
+static void commands_ServoSweep(void)
+{
+	uint8_t previous = servo_GetPercent();
+	uint8_t step;
+
+	for (step = 0U; step <= (SERVO_PERCENT_MAX / COMMANDS_SWEEP_STEP); step++)
+	{
+		servo_SetPercent((uint8_t)(step * COMMANDS_SWEEP_STEP));
+		HAL_Delay(COMMANDS_SWEEP_DELAY_MS);
+	}
+	for (step = 0U; step <= (SERVO_PERCENT_MAX / COMMANDS_SWEEP_STEP); step++)
+	{
+		servo_SetPercent((uint8_t)(SERVO_PERCENT_MAX - (step * COMMANDS_SWEEP_STEP)));
+		HAL_Delay(COMMANDS_SWEEP_DELAY_MS);
+	}
+	servo_SetPercent(previous);
+	console_Print("barrido terminado, servo en %u %%\r\n", (unsigned)previous);
 }

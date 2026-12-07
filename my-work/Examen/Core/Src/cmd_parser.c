@@ -43,6 +43,8 @@ static const cmd_entry_t cmd_table[] =
 	{ "rtc_setdate", CMD_RTC_SETDATE },
 	{ "acc_capture", CMD_ACC_CAPTURE },
 	{ "acc_data",    CMD_ACC_DATA    },
+	{ "servo_pos",   CMD_SERVO_POS   },
+	{ "servo_sweep", CMD_SERVO_SWEEP },
 };
 
 /* Numero de entradas: tamano de la tabla entre el tamano de una entrada */
