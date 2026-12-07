@@ -74,7 +74,7 @@
 #define GAME_LIVES            3U     /* vidas al empezar                   */
 #define GAME_LIVES_MAX        99U    /* tope para que el contador no se desborde */
 #define GAME_HEART_CHANCE     12U    /* sale un corazon cada tantos obstaculos, en promedio */
-#define GAME_TOTAL_DISTANCE   12000  /* a velocidad maxima son 120 pasos */
+#define GAME_TOTAL_DISTANCE   24000  /* a velocidad maxima son 240 pasos */
 #define GAME_PIXELS_DIVIDER   8      /* pixeles por paso = velocidad / 8 */
 #define GAME_DEAD_ZONE_MG     80     /* inclinacion que se ignora        */
 #define GAME_ACCEL_DIVIDER    25     /* mg de inclinacion por unidad de velocidad */
@@ -88,7 +88,9 @@
 /* ---- Record en la RAM del DS1307 ---- */
 #define GAME_RECORD_OFFSET    0U
 #define GAME_RECORD_BYTES     9U
-#define GAME_RECORD_MAGIC     0xA5U  /* marca que dice "aqui hay un record" */
+#define GAME_RECORD_MAGIC     0x5AU  /* marca que dice "aqui hay un record". Cambia
+                                      * con el largo de la pista: asi un record de
+                                      * otra distancia no se toma como valido */
 
 typedef enum
 {
