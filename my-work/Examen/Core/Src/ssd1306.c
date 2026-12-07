@@ -154,6 +154,7 @@ static const uint8_t font_glyphs[][SSD1306_FONT_COLUMNS] =
 
 static uint8_t frame[SSD1306_FRAME_BYTES];
 static uint8_t oled_address;
+static bool    oled_ready = false;   /* false: hay que enviar la configuracion */
 
 static const uint8_t *ssd1306_FindGlyph(char c);
 
@@ -161,10 +162,7 @@ bool ssd1306_Init(uint8_t address)
 {
 	oled_address = address;
 	ssd1306_Clear();
-	if (!i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_COMMAND, init_commands, sizeof(init_commands)))
-	{
-		return false;
-	}
+	oled_ready = false;        /* la primera actualizacion envia la configuracion */
 	return ssd1306_Update();
 }
 
@@ -237,11 +235,22 @@ void ssd1306_DrawText(uint8_t x, uint8_t y, const char *text, uint8_t scale)
 
 bool ssd1306_Update(void)
 {
-	if (!i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_COMMAND, window_commands, sizeof(window_commands)))
+	/* Si el envio anterior fallo, la pantalla pudo quedar a medias o haberse
+	 * reiniciado: se configura otra vez antes de enviar la imagen */
+	if (!oled_ready)
 	{
-		return false;
+		oled_ready = i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_COMMAND, init_commands, sizeof(init_commands));
+		if (!oled_ready)
+		{
+			return false;
+		}
 	}
-	return i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_DATA, frame, SSD1306_FRAME_BYTES);
+	oled_ready = i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_COMMAND, window_commands, sizeof(window_commands));
+	if (oled_ready)
+	{
+		oled_ready = i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_DATA, frame, SSD1306_FRAME_BYTES);
+	}
+	return oled_ready;
 }
 
 /* Devuelve el dibujo de un caracter. NULL si no esta en la tabla, y

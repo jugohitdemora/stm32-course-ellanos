@@ -19,6 +19,11 @@
  *
  *  Todas las operaciones son bloqueantes con tiempo limite: si un modulo no
  *  esta, la funcion devuelve false y el programa sigue.
+ *
+ *  Un pico de ruido o un cable flojo puede dejar el bus trabado en mitad de
+ *  una transferencia. Por eso, cuando una lectura o escritura falla, el bus
+ *  se libera y se inicia de nuevo: la siguiente operacion ya lo encuentra
+ *  sano.
  ******************************************************************************
  */
 #include "stm32f4xx_hal.h"
@@ -46,6 +51,7 @@ static const i2c_bus_pins_t bus_pins[I2C_BUS_COUNT] =
 };
 
 static I2C_HandleTypeDef bus_handles[I2C_BUS_COUNT];
+static bool bus_pullups[I2C_BUS_COUNT] = { false, false };   /* como se pidio cada bus */
 
 static void i2c_bus_PinInit(uint16_t pin, uint8_t alternate, uint32_t pull);
 static void i2c_bus_SoftDelay(void);
@@ -55,6 +61,8 @@ bool i2c_bus_Init(i2c_bus_t bus, bool internal_pullups)
 {
 	I2C_HandleTypeDef *handle = &bus_handles[bus];
 	uint32_t pull;
+
+	bus_pullups[bus] = internal_pullups;
 
 	/* 0. Si el micro se reinicio en mitad de una transferencia, un esclavo
 	 * puede haber quedado esperando: se libera antes de empezar */
@@ -96,15 +104,30 @@ bool i2c_bus_Init(i2c_bus_t bus, bool internal_pullups)
 
 bool i2c_bus_Write(i2c_bus_t bus, uint8_t address, uint8_t reg, const uint8_t *data, uint16_t length)
 {
+	bool ok;
+
 	/* La HAL pide el puntero sin const, pero no modifica los datos */
-	return HAL_I2C_Mem_Write(&bus_handles[bus], (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT,
-	                         (uint8_t *)(uintptr_t)data, length, I2C_BUS_TIMEOUT_MS) == HAL_OK;
+	ok = HAL_I2C_Mem_Write(&bus_handles[bus], (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT,
+	                       (uint8_t *)(uintptr_t)data, length, I2C_BUS_TIMEOUT_MS) == HAL_OK;
+	if (!ok)
+	{
+		/* Deja el bus listo para el siguiente intento */
+		(void)i2c_bus_Init(bus, bus_pullups[bus]);
+	}
+	return ok;
 }
 
 bool i2c_bus_Read(i2c_bus_t bus, uint8_t address, uint8_t reg, uint8_t *data, uint16_t length)
 {
-	return HAL_I2C_Mem_Read(&bus_handles[bus], (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT,
-	                        data, length, I2C_BUS_TIMEOUT_MS) == HAL_OK;
+	bool ok;
+
+	ok = HAL_I2C_Mem_Read(&bus_handles[bus], (uint16_t)(address << 1), reg, I2C_MEMADD_SIZE_8BIT,
+	                      data, length, I2C_BUS_TIMEOUT_MS) == HAL_OK;
+	if (!ok)
+	{
+		(void)i2c_bus_Init(bus, bus_pullups[bus]);
+	}
+	return ok;
 }
 
 /* Libera un bus trabado. Un esclavo que quedo a mitad de un byte mantiene
