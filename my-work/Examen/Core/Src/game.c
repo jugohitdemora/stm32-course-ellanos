@@ -410,6 +410,7 @@ static void game_SaveRecord(void)
 static void game_DrawCountdown(void)
 {
 	char digit[2] = { '3', '\0' };
+	char line[32];
 	uint32_t elapsed_ms = HAL_GetTick() - state_start_ms;
 
 	/* 0 a 999 ms -> '3', 1000 a 1999 -> '2', 2000 a 2999 -> '1' */
@@ -417,7 +418,14 @@ static void game_DrawCountdown(void)
 
 	ssd1306_Clear();
 	ssd1306_DrawText(4U, 0U, "CARRERA", 2U);
-	ssd1306_DrawText(54U, 20U, digit, 4U);
+	ssd1306_DrawText(56U, 18U, digit, 3U);
+	if (record.valid)
+	{
+		/* El tiempo que hay que superar */
+		(void)snprintf(line, sizeof(line), "RECORD: %lu.%lu S", (unsigned long)(record.time_ms / 1000U),
+		               (unsigned long)((record.time_ms % 1000U) / 100U));
+		ssd1306_DrawText(22U, 44U, line, 1U);
+	}
 	ssd1306_DrawText(1U, 55U, "MANTENGA NIVELADA", 1U);
 	(void)ssd1306_Update();
 }
