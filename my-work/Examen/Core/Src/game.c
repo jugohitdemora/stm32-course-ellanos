@@ -8,19 +8,20 @@
  *
  *  La tarjeta es el control: inclinarla al frente acelera, hacia atras frena
  *  y hacia los lados mueve el carro. Hay que recorrer una distancia fija en
- *  el menor tiempo, esquivando obstaculos. Chocar deja el carro en cero.
+ *  el menor tiempo, esquivando obstaculos. Hay tres vidas: cada choque quita
+ *  una y deja el carro quieto. Sin vidas se acaba la carrera.
  *
  *      +------------------+---------+
  *      | :    :  ##  :    | TIEMPO  |     pista de 4 carriles a la izquierda
  *      | :    :    : :    | 12.3 S  |     datos a la derecha
  *      | :    :    : :    | META    |
  *      | :  ##:    : :    | 45 %    |
- *      | :    : [] : :    | VEL     |     [] = carro    ## = obstaculo
- *      +------------------+ 87      |
+ *      | :    : [] : :    | VIDAS   |     [] = carro    ## = obstaculo
+ *      +------------------+ 3       |
  *
  *  Maquina de estados:
  *
- *      COUNTDOWN --(3 s, toma el nivel)--> RACING --(llega a la meta)--> FINISHED
+ *      COUNTDOWN --(3 s, toma el nivel)--> RACING --(meta o sin vidas)--> FINISHED
  *
  *  El nivel de referencia se mide al final de la cuenta regresiva. Asi el
  *  juego funciona aunque la mesa o la mano no esten perfectamente planas.
@@ -28,7 +29,8 @@
  *  Todo se calcula con enteros. La inclinacion se mide en mg: con la tarjeta
  *  quieta, un eje horizontal marca 0 mg y al inclinarla marca 1000 x sen(angulo).
  *
- *  El servo hace de velocimetro. El mejor tiempo se guarda en la RAM del
+ *  El servo hace de velocimetro, por eso la pantalla no muestra la
+ *  velocidad. El mejor tiempo se guarda en la RAM del
  *  DS1307, que conserva los datos con la pila, junto con la hora y la fecha
  *  en que se logro.
  ******************************************************************************
@@ -63,6 +65,7 @@
 
 /* ---- Movimiento ---- */
 #define GAME_SPEED_MAX        100
+#define GAME_LIVES            3U
 #define GAME_TOTAL_DISTANCE   12000  /* a velocidad maxima son 120 pasos */
 #define GAME_PIXELS_DIVIDER   8      /* pixeles por paso = velocidad / 8 */
 #define GAME_DEAD_ZONE_MG     80     /* inclinacion que se ignora        */
@@ -109,6 +112,7 @@ static int32_t         level_forward = 0;   /* cuentas crudas con la tarjeta niv
 static int32_t         level_side = 0;
 static int16_t         car_x = 0;
 static int16_t         speed = 0;
+static uint8_t         lives = GAME_LIVES;
 static int32_t         distance = 0;
 static int32_t         last_spawn_distance = 0;
 static uint32_t        race_time_ms = 0U;
@@ -140,6 +144,7 @@ void game_Start(void)
 	}
 	car_x = (int16_t)((GAME_ROAD_LEFT + GAME_ROAD_RIGHT - GAME_CAR_WIDTH) / 2U);
 	speed = 0;
+	lives = GAME_LIVES;
 	distance = 0;
 	last_spawn_distance = 0;
 	new_record = false;
@@ -226,7 +231,7 @@ static void game_StepRace(void)
 	race_time_ms = HAL_GetTick() - state_start_ms;
 	servo_SetPercent((uint8_t)speed);
 
-	if (distance >= GAME_TOTAL_DISTANCE)
+	if ((distance >= GAME_TOTAL_DISTANCE) || (lives == 0U))
 	{
 		game_Finish();
 	}
@@ -249,7 +254,8 @@ static void game_Drive(void)
 		return;
 	}
 	forward_mg = capture_ToMilliG((int32_t)accel.x - level_forward);
-	side_mg    = capture_ToMilliG((int32_t)accel.y - level_side);
+	/* El signo menos deja "inclinar a la derecha" como valor positivo */
+	side_mg    = -capture_ToMilliG((int32_t)accel.y - level_side);
 
 	if (forward_mg > GAME_DEAD_ZONE_MG)
 	{
@@ -301,6 +307,10 @@ static void game_MoveObstacles(int16_t pixels)
 		{
 			speed = 0;
 			obstacles[i].active = false;
+			if (lives > 0U)
+			{
+				lives--;
+			}
 		}
 	}
 }
@@ -329,7 +339,8 @@ static void game_Finish(void)
 	state = GAME_FINISHED;
 	speed = 0;
 	servo_SetPercent(0U);
-	if ((!record.valid) || (race_time_ms < record.time_ms))
+	/* Solo cuenta para el record una carrera que llego a la meta */
+	if ((lives > 0U) && ((!record.valid) || (race_time_ms < record.time_ms)))
 	{
 		new_record = true;
 		game_SaveRecord();
@@ -448,8 +459,8 @@ static void game_DrawRace(void)
 	ssd1306_DrawText(GAME_HUD_X, 22U, "META", 1U);
 	(void)snprintf(line, sizeof(line), "%ld %%", (long)((distance * 100) / GAME_TOTAL_DISTANCE));
 	ssd1306_DrawText(GAME_HUD_X, 31U, line, 1U);
-	ssd1306_DrawText(GAME_HUD_X, 44U, "VEL", 1U);
-	(void)snprintf(line, sizeof(line), "%d", (int)speed);
+	ssd1306_DrawText(GAME_HUD_X, 44U, "VIDAS", 1U);
+	(void)snprintf(line, sizeof(line), "%u", (unsigned)lives);
 	ssd1306_DrawText(GAME_HUD_X, 53U, line, 1U);
 
 	(void)ssd1306_Update();
@@ -460,7 +471,14 @@ static void game_DrawFinish(void)
 	char line[32];
 
 	ssd1306_Clear();
-	ssd1306_DrawText(28U, 0U, "META!", 2U);
+	if (lives > 0U)
+	{
+		ssd1306_DrawText(34U, 0U, "META!", 2U);
+	}
+	else
+	{
+		ssd1306_DrawText(4U, 0U, "SIN VIDAS", 2U);
+	}
 	(void)snprintf(line, sizeof(line), "TIEMPO: %lu.%lu S", (unsigned long)(race_time_ms / 1000U),
 	               (unsigned long)((race_time_ms % 1000U) / 100U));
 	ssd1306_DrawText(0U, 20U, line, 1U);
