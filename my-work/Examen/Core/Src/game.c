@@ -11,7 +11,8 @@
  *  el menor tiempo, esquivando obstaculos. Hay tres vidas: cada choque quita
  *  una, deja el carro quieto y la pantalla da un destello (se invierte
  *  durante un paso). Sin vidas se acaba la carrera. De vez en cuando baja
- *  un corazon en lugar de un obstaculo: tocarlo devuelve una vida.
+ *  un corazon en lugar de un obstaculo: tocarlo da una vida mas, y se
+ *  pueden acumular.
  *
  *      +------------------+---------+
  *      | :    :  ##  :    | TIEMPO  |     pista de 4 carriles a la izquierda
@@ -70,7 +71,9 @@
 
 /* ---- Movimiento ---- */
 #define GAME_SPEED_MAX        100
-#define GAME_LIVES            3U
+#define GAME_LIVES            3U     /* vidas al empezar                   */
+#define GAME_LIVES_MAX        99U    /* tope para que el contador no se desborde */
+#define GAME_HEART_CHANCE     12U    /* sale un corazon cada tantos obstaculos, en promedio */
 #define GAME_TOTAL_DISTANCE   12000  /* a velocidad maxima son 120 pasos */
 #define GAME_PIXELS_DIVIDER   8      /* pixeles por paso = velocidad / 8 */
 #define GAME_DEAD_ZONE_MG     80     /* inclinacion que se ignora        */
@@ -338,7 +341,7 @@ static void game_MoveObstacles(int16_t pixels)
 			obstacles[i].active = false;
 			if (obstacles[i].is_life)
 			{
-				if (lives < GAME_LIVES)
+				if (lives < GAME_LIVES_MAX)
 				{
 					lives++;
 				}
@@ -358,8 +361,9 @@ static void game_MoveObstacles(int16_t pixels)
 
 /* Pone un obstaculo arriba, en un carril al azar. El generador es un
  * congruencial lineal: multiplica, suma y toma dos bits altos (0 a 3) para
- * el carril. Otros tres bits (0 a 7) deciden si es un corazon: sale cuando
- * valen 0, es decir, una de cada ocho veces */
+ * el carril. Otros ocho bits (0 a 255) deciden si es un corazon: sale cuando
+ * su residuo al dividir entre 12 es 0, es decir, cerca de una de cada doce
+ * veces */
 static void game_SpawnObstacle(void)
 {
 	uint8_t i;
@@ -371,7 +375,7 @@ static void game_SpawnObstacle(void)
 		{
 			obstacles[i].active = true;
 			obstacles[i].lane = (uint8_t)((random_state >> 16) & 0x03U);
-			obstacles[i].is_life = (((random_state >> 18) & 0x07U) == 0U);
+			obstacles[i].is_life = ((((random_state >> 18) & 0xFFU) % GAME_HEART_CHANCE) == 0U);
 			obstacles[i].y = -GAME_OBSTACLE_HEIGHT;
 			return;
 		}
