@@ -45,6 +45,7 @@ static const cmd_entry_t cmd_table[] =
 	{ "acc_data",    CMD_ACC_DATA    },
 	{ "servo_pos",   CMD_SERVO_POS   },
 	{ "servo_sweep", CMD_SERVO_SWEEP },
+	{ "mode",        CMD_MODE        },
 };
 
 /* Numero de entradas: tamano de la tabla entre el tamano de una entrada */

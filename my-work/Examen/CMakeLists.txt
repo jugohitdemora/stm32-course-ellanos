@@ -84,5 +84,6 @@ target_sources(${PROJECT_NAME} PRIVATE
   ${CMAKE_SOURCE_DIR}/Core/Src/servo.c
   ${CMAKE_SOURCE_DIR}/Core/Src/ssd1306.c
   ${CMAKE_SOURCE_DIR}/Core/Src/screen.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/game.c
   ${CMAKE_SOURCE_DIR}/Core/Src/app.c
 )

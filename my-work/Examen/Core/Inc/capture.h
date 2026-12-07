@@ -23,7 +23,7 @@ typedef struct
 	uint32_t missed;        /* pulsos del sensor que no alcanzaron a leerse */
 } capture_info_t;
 
-/* Inicia el bus I2C 2, el MPU-6050 y la interrupcion de su pin INT */
+/* Inicia el bus I2C 2 y el MPU-6050. Antes hay que llamar inputs_Init() */
 bool capture_Init(void);
 
 /* Toma 512 muestras seguidas, una por cada pulso del sensor. No vuelve

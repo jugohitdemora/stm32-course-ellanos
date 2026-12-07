@@ -80,7 +80,6 @@ static bool capture_TryInit(void)
 	{
 		return false;
 	}
-	inputs_Init();
 	return true;
 }
 

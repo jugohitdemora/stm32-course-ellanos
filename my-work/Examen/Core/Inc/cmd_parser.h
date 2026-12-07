@@ -27,6 +27,7 @@ typedef enum
 	CMD_ACC_DATA,
 	CMD_SERVO_POS,
 	CMD_SERVO_SWEEP,
+	CMD_MODE,
 	CMD_UNKNOWN
 } cmd_id_t;
 

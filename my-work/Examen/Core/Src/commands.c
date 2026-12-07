@@ -17,6 +17,7 @@
  *      acc_data                imprime las 512 muestras de la ultima rafaga
  *      servo_pos <0..100>      posicion del servo en porcentaje del recorrido
  *      servo_sweep             barrido de un extremo al otro y regreso
+ *      mode <captura|juego>    cambia de modo, igual que el pulsador
  *
  *  Un switch llama al manejador de cada comando. No se usan punteros a
  *  funcion (regla 9 de "The Power of 10").
@@ -26,6 +27,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "stm32f4xx_hal.h"
+#include "app.h"
 #include "capture.h"
 #include "commands.h"
 #include "console.h"
@@ -44,6 +46,7 @@ static void commands_AccCapture(void);
 static void commands_AccData(void);
 static void commands_ServoPos(const cmd_t *cmd);
 static void commands_ServoSweep(void);
+static void commands_Mode(const cmd_t *cmd);
 
 #define COMMANDS_SWEEP_STEP      5U     /* porcentaje por paso del barrido */
 #define COMMANDS_SWEEP_DELAY_MS  40U    /* dos periodos de PWM por paso    */
@@ -91,6 +94,9 @@ void commands_Execute(const cmd_t *cmd)
 		case CMD_SERVO_SWEEP:
 			commands_ServoSweep();
 			break;
+		case CMD_MODE:
+			commands_Mode(cmd);
+			break;
 		case CMD_UNKNOWN:
 		default:
 			console_Print("error: comando desconocido '%s' (escriba help)\r\n", cmd->name);
@@ -112,6 +118,7 @@ static void commands_Help(void)
 	console_Print("  acc_data                 imprime la ultima rafaga\r\n");
 	console_Print("  servo_pos <0..100>       posicion del servo en porcentaje\r\n");
 	console_Print("  servo_sweep              barrido de ida y vuelta\r\n");
+	console_Print("  mode <captura|juego>     cambia de modo, igual que el pulsador\r\n");
 }
 
 static void commands_RtcShow(bool show_date)
@@ -368,4 +375,22 @@ static void commands_ServoSweep(void)
 	}
 	servo_SetPercent(previous);
 	console_Print("barrido terminado, servo en %u %%\r\n", (unsigned)previous);
+}
+
+static void commands_Mode(const cmd_t *cmd)
+{
+	if ((cmd->argc == 1U) && (strcmp(cmd->argv[0], "captura") == 0))
+	{
+		app_SetMode(APP_MODE_CAPTURE);
+		console_Print("modo captura\r\n");
+	}
+	else if ((cmd->argc == 1U) && (strcmp(cmd->argv[0], "juego") == 0))
+	{
+		app_SetMode(APP_MODE_GAME);
+		console_Print("modo juego: incline la tarjeta para manejar\r\n");
+	}
+	else
+	{
+		console_Print("uso: mode <captura|juego>\r\n");
+	}
 }

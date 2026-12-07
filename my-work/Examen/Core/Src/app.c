@@ -12,11 +12,17 @@
  *  Parte 4: acelerometro MPU-6050, captura por rafaga.
  *  Parte 5: servo en PC6 con PWM de TIM3.
  *  Parte 6: pantalla OLED con el estado del sistema.
+ *  Parte 7: pulsador, modos captura y juego.
  *
  *  El lazo principal hace dos cosas sin bloquearse:
  *    - Si llego una linea por la consola, la parte en comando y argumentos
  *      y la ejecuta. Escriba help para ver los comandos.
- *    - Cada 500 ms redibuja la pantalla.
+ *    - Segun el modo, redibuja la pantalla de estado cada 500 ms o
+ *      avanza un paso del juego cada 120 ms.
+ *
+ *  Maquina de estados de los modos:
+ *
+ *      CAPTURA <--- pulsador o comando mode ---> JUEGO
  ******************************************************************************
  */
 #include <stdbool.h>
@@ -27,13 +33,17 @@
 #include "commands.h"
 #include "console.h"
 #include "ds1307.h"
+#include "game.h"
 #include "i2c_bus.h"
+#include "inputs.h"
 #include "mco.h"
 #include "screen.h"
 #include "servo.h"
 
 #define APP_PROMPT             "> "
 #define APP_SCREEN_PERIOD_MS    500U
+
+static app_mode_t current_mode = APP_MODE_CAPTURE;
 
 static void app_StartRtc(void);
 
@@ -51,6 +61,7 @@ void app_Init(void)
 	{
 		console_Print("error: el PWM del servo no inicio\r\n");
 	}
+	inputs_Init();
 	if (!capture_Init())
 	{
 		console_Print("error: el acelerometro no responde\r\n");
@@ -66,6 +77,7 @@ void app_Loop(void)
 {
 	static char line[CONSOLE_LINE_MAX + 1U];
 	static uint32_t last_screen_ms = 0U;
+	uint32_t period_ms;
 	cmd_t cmd;
 
 	if (console_ReadLine(line))
@@ -77,11 +89,42 @@ void app_Loop(void)
 		console_Print(APP_PROMPT);
 	}
 
-	/* La resta sin signo da bien aunque HAL_GetTick() de la vuelta a cero */
-	if ((HAL_GetTick() - last_screen_ms) >= APP_SCREEN_PERIOD_MS)
+	if (inputs_TakeButtonPress())
 	{
-		last_screen_ms = HAL_GetTick();
+		app_SetMode((current_mode == APP_MODE_CAPTURE) ? APP_MODE_GAME : APP_MODE_CAPTURE);
+	}
+
+	/* La resta sin signo da bien aunque HAL_GetTick() de la vuelta a cero */
+	period_ms = (current_mode == APP_MODE_GAME) ? GAME_STEP_MS : APP_SCREEN_PERIOD_MS;
+	if ((HAL_GetTick() - last_screen_ms) < period_ms)
+	{
+		return;
+	}
+	last_screen_ms = HAL_GetTick();
+	if (current_mode == APP_MODE_GAME)
+	{
+		game_Step();
+	}
+	else
+	{
 		screen_ShowStatus();
+	}
+}
+
+void app_SetMode(app_mode_t mode)
+{
+	if (mode == current_mode)
+	{
+		return;
+	}
+	current_mode = mode;
+	if (mode == APP_MODE_GAME)
+	{
+		game_Start();
+	}
+	else
+	{
+		game_Stop();
 	}
 }
 
