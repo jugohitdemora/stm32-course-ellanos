@@ -22,7 +22,9 @@
  *
  *  Maquina de estados de los modos:
  *
- *      CAPTURA <--- pulsador o comando mode ---> JUEGO
+ *      CAPTURA <--- pulsacion larga o comando mode ---> JUEGO
+ *
+ *  Un clic corto en el modo juego reinicia la carrera.
  ******************************************************************************
  */
 #include <stdbool.h>
@@ -46,6 +48,7 @@
 static app_mode_t current_mode = APP_MODE_CAPTURE;
 
 static void app_StartRtc(void);
+static void app_HandleButton(void);
 
 void app_Init(void)
 {
@@ -89,10 +92,7 @@ void app_Loop(void)
 		console_Print(APP_PROMPT);
 	}
 
-	if (inputs_TakeButtonPress())
-	{
-		app_SetMode((current_mode == APP_MODE_CAPTURE) ? APP_MODE_GAME : APP_MODE_CAPTURE);
-	}
+	app_HandleButton();
 
 	/* La resta sin signo da bien aunque HAL_GetTick() de la vuelta a cero */
 	period_ms = (current_mode == APP_MODE_GAME) ? GAME_STEP_MS : APP_SCREEN_PERIOD_MS;
@@ -148,5 +148,27 @@ static void app_StartRtc(void)
 	if (was_halted)
 	{
 		console_Print("RTC: estaba detenido, ponga la hora con rtc_settime\r\n");
+	}
+}
+
+/* Pulsacion larga: cambia de modo. Clic: reinicia la carrera, solo en el
+ * modo juego */
+static void app_HandleButton(void)
+{
+	switch (inputs_GetButtonEvent())
+	{
+		case INPUTS_BUTTON_HOLD:
+			app_SetMode((current_mode == APP_MODE_CAPTURE) ? APP_MODE_GAME : APP_MODE_CAPTURE);
+			break;
+		case INPUTS_BUTTON_CLICK:
+			if (current_mode == APP_MODE_GAME)
+			{
+				game_Start();
+			}
+			break;
+		case INPUTS_BUTTON_NONE:
+		default:
+			/* Nada que hacer */
+			break;
 	}
 }

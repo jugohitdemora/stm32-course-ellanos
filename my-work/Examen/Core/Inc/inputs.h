@@ -20,7 +20,16 @@ void inputs_Init(void);
  * pulso por cada muestra nueva: 1000 por segundo. */
 uint32_t inputs_GetSampleCount(void);
 
-/* true una sola vez por cada pulsacion del boton de modo */
-bool inputs_TakeButtonPress(void);
+/* Lo que hizo el pulsador desde la ultima consulta */
+typedef enum
+{
+	INPUTS_BUTTON_NONE,    /* nada nuevo                              */
+	INPUTS_BUTTON_CLICK,   /* se presiono y se solto antes de 0.8 s   */
+	INPUTS_BUTTON_HOLD     /* lleva 0.8 s presionado                  */
+} inputs_button_t;
+
+/* Se llama en cada vuelta del lazo principal. Cada evento se entrega una
+ * sola vez */
+inputs_button_t inputs_GetButtonEvent(void);
 
 #endif /* _INPUTS_H_ */

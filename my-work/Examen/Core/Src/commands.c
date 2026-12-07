@@ -118,7 +118,7 @@ static void commands_Help(void)
 	console_Print("  acc_data                 imprime la ultima rafaga\r\n");
 	console_Print("  servo_pos <0..100>       posicion del servo en porcentaje\r\n");
 	console_Print("  servo_sweep              barrido de ida y vuelta\r\n");
-	console_Print("  mode <captura|juego>     cambia de modo, igual que el pulsador\r\n");
+	console_Print("  mode <captura|juego>     cambia de modo, igual que mantener el pulsador\r\n");
 }
 
 static void commands_RtcShow(bool show_date)

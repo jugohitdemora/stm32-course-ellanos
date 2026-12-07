@@ -23,10 +23,16 @@
  *  La rutina solo cuenta o levanta una bandera. La lectura del sensor por
  *  I2C tarda unos 0.25 ms y se hace en el lazo principal.
  *
- *  El pulsador tiene dos protecciones:
+ *  El pulsador distingue dos gestos. La interrupcion anota cuando empezo
+ *  la pulsacion y el lazo principal mira el pin para saber como termina:
+ *
+ *      se suelta antes de 0.8 s   -> CLICK
+ *      sigue presionado a 0.8 s   -> HOLD (al soltar ya no cuenta como clic)
+ *
+ *  Tiene dos protecciones:
  *    - Rebote: los contactos vibran unos milisegundos y dan varios flancos.
- *      Despues de aceptar una pulsacion se ignoran las de los 250 ms
- *      siguientes.
+ *      Mientras dura una pulsacion, y hasta 50 ms despues de soltar, los
+ *      flancos nuevos se ignoran.
  *    - Ruido: el motor del servo mete picos muy cortos en el cable. Una
  *      pulsacion real sigue en bajo cuando la rutina vuelve a leer el pin
  *      varias veces. Un pico ya se fue.
@@ -39,12 +45,15 @@
 #define INPUTS_MPU_INT_PIN     GPIO_PIN_5
 #define INPUTS_BUTTON_PIN      GPIO_PIN_6
 #define INPUTS_IRQ_PRIO        1U
-#define INPUTS_DEBOUNCE_MS     250U
+#define INPUTS_DEBOUNCE_MS     50U
+#define INPUTS_HOLD_MS         800U
 #define INPUTS_GLITCH_READS    32U    /* lecturas seguidas en bajo que se exigen */
 
 static volatile uint32_t sample_count = 0U;
-static volatile bool     button_pressed = false;
-static volatile uint32_t last_press_ms = 0U;
+static volatile bool     button_down = false;   /* hay una pulsacion en curso */
+static volatile uint32_t press_ms = 0U;         /* cuando empezo              */
+static uint32_t          release_ms = 0U;       /* cuando se solto la ultima  */
+static bool              hold_reported = false;
 
 void EXTI9_5_IRQHandler(void);
 
@@ -78,16 +87,35 @@ uint32_t inputs_GetSampleCount(void)
 	return sample_count;   /* leer 32 bits es una sola instruccion */
 }
 
-bool inputs_TakeButtonPress(void)
+inputs_button_t inputs_GetButtonEvent(void)
 {
-	bool pressed;
+	inputs_button_t event = INPUTS_BUTTON_NONE;
 
-	/* Leer y borrar la bandera sin que la interrupcion entre en medio */
-	__disable_irq();
-	pressed = button_pressed;
-	button_pressed = false;
-	__enable_irq();
-	return pressed;
+	if (!button_down)
+	{
+		return INPUTS_BUTTON_NONE;
+	}
+	if (HAL_GPIO_ReadPin(INPUTS_PORT, INPUTS_BUTTON_PIN) == GPIO_PIN_SET)
+	{
+		/* Se solto. Es un clic solo si no alcanzo a ser pulsacion larga */
+		if (!hold_reported)
+		{
+			event = INPUTS_BUTTON_CLICK;
+		}
+		hold_reported = false;
+		release_ms = HAL_GetTick();
+		button_down = false;
+	}
+	else if ((!hold_reported) && ((HAL_GetTick() - press_ms) >= INPUTS_HOLD_MS))
+	{
+		hold_reported = true;
+		event = INPUTS_BUTTON_HOLD;
+	}
+	else
+	{
+		/* Sigue presionado y todavia no hay nada que avisar */
+	}
+	return event;
 }
 
 /* true si el pin sigue en bajo durante todas las lecturas */
@@ -126,10 +154,10 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	else if (GPIO_Pin == INPUTS_BUTTON_PIN)
 	{
 		now_ms = HAL_GetTick();
-		if (((now_ms - last_press_ms) >= INPUTS_DEBOUNCE_MS) && inputs_ButtonIsHeld())
+		if ((!button_down) && ((now_ms - release_ms) >= INPUTS_DEBOUNCE_MS) && inputs_ButtonIsHeld())
 		{
-			last_press_ms = now_ms;
-			button_pressed = true;
+			press_ms = now_ms;
+			button_down = true;
 		}
 	}
 	else
