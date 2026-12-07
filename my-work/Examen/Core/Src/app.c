@@ -7,22 +7,20 @@
  ******************************************************************************
  *
  *  Parte 1: procesador a 100 MHz, LED de estado y salida MCO1.
+ *  Parte 2: comandos por la consola, con recepcion por DMA.
  *
- *  Mientras llega el interprete de comandos, MCO1 se prueba con teclas
- *  sueltas en la consola:
- *
- *      h, l, p   fuente: HSI, LSE o PLL
- *      1 a 5     divisor
+ *  El lazo principal espera una linea, la parte en comando y argumentos, y
+ *  la ejecuta. Escriba help en la consola para ver los comandos.
  ******************************************************************************
  */
-#include <stdbool.h>
-#include <stdint.h>
 #include "stm32f4xx_hal.h"
 #include "app.h"
+#include "cmd_parser.h"
+#include "commands.h"
 #include "console.h"
 #include "mco.h"
 
-static void app_PrintMco(void);
+#define APP_PROMPT   "> "
 
 void app_Init(void)
 {
@@ -33,52 +31,21 @@ void app_Init(void)
 	              (unsigned long)HAL_RCC_GetPCLK1Freq(),
 	              (unsigned long)HAL_RCC_GetPCLK2Freq());
 	mco_Init();
-	app_PrintMco();
+	console_Print("Escriba help para ver los comandos\r\n" APP_PROMPT);
 }
 
 void app_Loop(void)
 {
-	char key = '\0';
-	bool ok = true;
+	static char line[CONSOLE_LINE_MAX + 1U];
+	cmd_t cmd;
 
-	if (!console_ReadChar(&key))
+	if (!console_ReadLine(line))
 	{
 		return;
 	}
-	switch (key)
+	if (cmd_Parse(line, &cmd))
 	{
-		case 'h':
-			ok = mco_SetSource(MCO_SOURCE_HSI);
-			break;
-		case 'l':
-			ok = mco_SetSource(MCO_SOURCE_LSE);
-			break;
-		case 'p':
-			ok = mco_SetSource(MCO_SOURCE_PLL);
-			break;
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-			ok = mco_SetPrescaler((uint8_t)(key - '0'));
-			break;
-		default:
-			/* Las demas teclas no hacen nada */
-			return;
+		commands_Execute(&cmd);
 	}
-	if (!ok)
-	{
-		console_Print("No se pudo aplicar (el LSE no arranco)\r\n");
-	}
-	app_PrintMco();
-}
-
-static void app_PrintMco(void)
-{
-	static const char *const names[] = { "HSI", "LSE", "PLL" };
-
-	console_Print("MCO1 en PA8: %s / %u -> %lu Hz\r\n",
-	              names[mco_GetSource()], (unsigned)mco_GetPrescaler(),
-	              (unsigned long)mco_GetFrequencyHz());
+	console_Print(APP_PROMPT);
 }

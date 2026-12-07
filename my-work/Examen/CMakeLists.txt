@@ -73,5 +73,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   ${CMAKE_SOURCE_DIR}/Core/Src/heartbeat.c
   ${CMAKE_SOURCE_DIR}/Core/Src/console.c
   ${CMAKE_SOURCE_DIR}/Core/Src/mco.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/cmd_parser.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/commands.c
   ${CMAKE_SOURCE_DIR}/Core/Src/app.c
 )
