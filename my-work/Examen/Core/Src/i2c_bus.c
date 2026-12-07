@@ -165,3 +165,8 @@ static void i2c_bus_PinInit(uint16_t pin, uint8_t alternate, uint32_t pull)
 	gpio.Alternate = alternate;
 	HAL_GPIO_Init(GPIOB, &gpio);
 }
+
+uint32_t i2c_bus_GetLastError(i2c_bus_t bus)
+{
+	return HAL_I2C_GetError(&bus_handles[bus]);
+}

@@ -32,4 +32,8 @@ bool i2c_bus_Write(i2c_bus_t bus, uint8_t address, uint8_t reg, const uint8_t *d
 /* Lee length bytes a partir del registro reg del esclavo address */
 bool i2c_bus_Read(i2c_bus_t bus, uint8_t address, uint8_t reg, uint8_t *data, uint16_t length);
 
+/* Codigo de error de la HAL en la ultima operacion (0 = sin error).
+ * Bits: 0x01 bus, 0x02 arbitraje perdido, 0x04 sin ACK, 0x20 tiempo agotado */
+uint32_t i2c_bus_GetLastError(i2c_bus_t bus);
+
 #endif /* _I2C_BUS_H_ */
