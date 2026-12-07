@@ -22,6 +22,13 @@
  *      LSE  32.768 kHz  /1 a /5  ->  32768, 16384, 10923, 8192 y 6554 Hz
  *      PLL  100 MHz     /1 a /5  ->  100, 50, 33.3, 25 y 20 MHz
  *
+ *  Velocidad del pin. HAL_RCC_MCOConfig() deja PA8 en la velocidad mas alta,
+ *  con flancos muy rapidos. En el montaje, esos flancos se acoplan al cable
+ *  SCL del acelerometro (PB10 esta al lado de PA8) y danan su bus I2C. Por
+ *  eso, hasta 8 MHz el pin se pasa a velocidad baja, que alcanza para esa
+ *  frecuencia y no molesta. Por encima de 8 MHz se necesita la velocidad
+ *  alta, y mco_DisturbsI2c() avisa que el acelerometro puede fallar.
+ *
  *  El LSE esta en el dominio de respaldo, que arranca protegido contra
  *  escritura. Para encenderlo primero se habilita el acceso con el modulo
  *  PWR. Se enciende solo la primera vez que se pide.
@@ -33,6 +40,7 @@
 
 #define MCO_HSI_HZ   16000000U
 #define MCO_LSE_HZ   32768U
+#define MCO_QUIET_MAX_HZ   8000000U   /* limite de la velocidad baja del pin */
 
 static mco_source_t current_source = MCO_SOURCE_HSI;
 static uint8_t current_prescaler = MCO_PRESCALER_MIN;
@@ -44,7 +52,7 @@ static bool mco_StartLse(void);
 void mco_Init(void)
 {
 	current_source = MCO_SOURCE_HSI;
-	current_prescaler = MCO_PRESCALER_MIN;
+	current_prescaler = 2U;   /* 8 MHz: no molesta al acelerometro */
 	mco_Apply();
 }
 
@@ -108,6 +116,11 @@ uint32_t mco_GetFrequencyHz(void)
 	return source_hz / current_prescaler;
 }
 
+bool mco_DisturbsI2c(void)
+{
+	return mco_GetFrequencyHz() > MCO_QUIET_MAX_HZ;
+}
+
 /* Pasa la fuente y el divisor guardados a los valores que espera la HAL */
 static void mco_Apply(void)
 {
@@ -134,6 +147,12 @@ static void mco_Apply(void)
 		/* HSI: conserva el valor inicial */
 	}
 	HAL_RCC_MCOConfig(RCC_MCO1, hal_source, hal_prescalers[current_prescaler - 1U]);
+
+	/* OSPEEDR tiene 2 bits por pin. 00 en los bits de PA8 = velocidad baja */
+	if (!mco_DisturbsI2c())
+	{
+		GPIOA->OSPEEDR &= ~GPIO_OSPEEDER_OSPEEDR8;
+	}
 }
 
 /* Enciende el cristal de 32.768 kHz. La HAL espera a que se estabilice y

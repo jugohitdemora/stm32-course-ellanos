@@ -23,7 +23,7 @@ typedef enum
 	MCO_SOURCE_PLL = 2    /* salida del PLL, 100 MHz       */
 } mco_source_t;
 
-/* Activa MCO1 con el HSI sin dividir */
+/* Activa MCO1 con el HSI dividido entre 2 (8 MHz) */
 void mco_Init(void);
 
 /* Cambia la senal. Devuelve false si el LSE no arranca */
@@ -37,5 +37,9 @@ uint8_t mco_GetPrescaler(void);
 
 /* Frecuencia que debe verse en PA8 con la configuracion actual, en Hz */
 uint32_t mco_GetFrequencyHz(void);
+
+/* true si la frecuencia actual obliga a usar flancos rapidos en PA8, que
+ * pueden interferir con el bus I2C del acelerometro */
+bool mco_DisturbsI2c(void);
 
 #endif /* _MCO_H_ */
