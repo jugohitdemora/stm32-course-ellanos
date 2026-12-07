@@ -74,8 +74,8 @@
 #define GAME_TOTAL_DISTANCE   12000  /* a velocidad maxima son 120 pasos */
 #define GAME_PIXELS_DIVIDER   8      /* pixeles por paso = velocidad / 8 */
 #define GAME_DEAD_ZONE_MG     80     /* inclinacion que se ignora        */
-#define GAME_ACCEL_DIVIDER    50     /* mg de inclinacion por unidad de velocidad */
-#define GAME_BRAKE_DIVIDER    25
+#define GAME_ACCEL_DIVIDER    25     /* mg de inclinacion por unidad de velocidad */
+#define GAME_BRAKE_DIVIDER    15
 #define GAME_STEER_DIVIDER    40     /* mg de inclinacion por pixel      */
 
 /* ---- Tiempos ---- */
