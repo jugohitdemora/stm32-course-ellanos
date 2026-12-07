@@ -9,7 +9,8 @@
  *  La tarjeta es el control: inclinarla al frente acelera, hacia atras frena
  *  y hacia los lados mueve el carro. Hay que recorrer una distancia fija en
  *  el menor tiempo, esquivando obstaculos. Hay tres vidas: cada choque quita
- *  una y deja el carro quieto. Sin vidas se acaba la carrera.
+ *  una, deja el carro quieto y la pantalla da un destello (se invierte
+ *  durante un paso). Sin vidas se acaba la carrera.
  *
  *      +------------------+---------+
  *      | :    :  ##  :    | TIEMPO  |     pista de 4 carriles a la izquierda
@@ -118,6 +119,7 @@ static int32_t         distance = 0;
 static int32_t         last_spawn_distance = 0;
 static uint32_t        race_time_ms = 0U;
 static bool            new_record = false;
+static bool            flash_on = false;    /* pantalla invertida por un choque */
 static uint32_t        random_state = 1U;
 static game_obstacle_t obstacles[GAME_OBSTACLES];
 static game_record_t   record = { false, 0U, 0U, 0U, 0U, 0U };
@@ -129,6 +131,7 @@ static void game_MoveObstacles(int16_t pixels);
 static void game_SpawnObstacle(void);
 static void game_Finish(void);
 static void game_ShowSpeed(void);
+static void game_SetFlash(bool on);
 static void game_LoadRecord(void);
 static void game_SaveRecord(void);
 static void game_DrawCountdown(void);
@@ -153,6 +156,7 @@ void game_Start(void)
 	random_state = HAL_GetTick() | 1U;   /* semilla distinta en cada carrera */
 	game_LoadRecord();
 	game_ShowSpeed();
+	game_SetFlash(false);
 
 	state = GAME_COUNTDOWN;
 	state_start_ms = HAL_GetTick();
@@ -187,6 +191,7 @@ void game_Step(void)
 void game_Stop(void)
 {
 	servo_SetPercent(SERVO_PERCENT_MAX / 2U);
+	game_SetFlash(false);
 }
 
 /* Promedia unas muestras con la tarjeta quieta. Ese valor es el "cero" */
@@ -219,6 +224,7 @@ static void game_StepRace(void)
 {
 	int16_t pixels;
 
+	game_SetFlash(false);   /* el destello de un choque dura un solo paso */
 	game_Drive();
 
 	pixels = (int16_t)(speed / GAME_PIXELS_DIVIDER);
@@ -309,6 +315,7 @@ static void game_MoveObstacles(int16_t pixels)
 		{
 			speed = 0;
 			obstacles[i].active = false;
+			game_SetFlash(true);
 			if (lives > 0U)
 			{
 				lives--;
@@ -472,6 +479,7 @@ static void game_DrawFinish(void)
 {
 	char line[32];
 
+	game_SetFlash(false);   /* apaga el destello del ultimo choque */
 	ssd1306_Clear();
 	if (lives > 0U)
 	{
@@ -518,4 +526,15 @@ static int16_t game_Clamp(int32_t value, int16_t min, int16_t max)
 static void game_ShowSpeed(void)
 {
 	servo_SetPercent((uint8_t)(SERVO_PERCENT_MAX - (uint8_t)speed));
+}
+
+/* Invierte la pantalla o la deja normal. Solo envia el comando cuando el
+ * estado cambia, para no ocupar el bus en cada paso */
+static void game_SetFlash(bool on)
+{
+	if (on != flash_on)
+	{
+		flash_on = on;
+		(void)ssd1306_SetInverted(on);
+	}
 }

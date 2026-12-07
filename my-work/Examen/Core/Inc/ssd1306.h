@@ -32,4 +32,8 @@ void ssd1306_DrawText(uint8_t x, uint8_t y, const char *text, uint8_t scale);
 /* Envia la imagen completa a la pantalla (unos 95 ms a 100 kHz) */
 bool ssd1306_Update(void);
 
+/* true: la pantalla muestra encendido lo apagado y al reves. Es un comando
+ * de la pantalla y actua de inmediato, sin enviar la imagen otra vez */
+bool ssd1306_SetInverted(bool inverted);
+
 #endif /* _SSD1306_H_ */

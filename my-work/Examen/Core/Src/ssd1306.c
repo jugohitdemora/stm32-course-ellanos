@@ -253,6 +253,14 @@ bool ssd1306_Update(void)
 	return oled_ready;
 }
 
+bool ssd1306_SetInverted(bool inverted)
+{
+	/* 0xA7 = imagen invertida, 0xA6 = imagen normal */
+	uint8_t command = inverted ? 0xA7U : 0xA6U;
+
+	return i2c_bus_Write(SSD1306_BUS, oled_address, SSD1306_CTRL_COMMAND, &command, 1U);
+}
+
 /* Devuelve el dibujo de un caracter. NULL si no esta en la tabla, y
  * entonces sale en blanco */
 static const uint8_t *ssd1306_FindGlyph(char c)
