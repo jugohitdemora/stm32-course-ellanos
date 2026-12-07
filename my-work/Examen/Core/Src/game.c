@@ -30,7 +30,8 @@
  *  quieta, un eje horizontal marca 0 mg y al inclinarla marca 1000 x sen(angulo).
  *
  *  El servo hace de velocimetro, por eso la pantalla no muestra la
- *  velocidad. El mejor tiempo se guarda en la RAM del
+ *  velocidad. Gira al reves del porcentaje (velocidad 0 -> servo en 100 %)
+ *  para que la aguja del montaje suba hacia el lado correcto. El mejor tiempo se guarda en la RAM del
  *  DS1307, que conserva los datos con la pila, junto con la hora y la fecha
  *  en que se logro.
  ******************************************************************************
@@ -127,6 +128,7 @@ static void game_Drive(void);
 static void game_MoveObstacles(int16_t pixels);
 static void game_SpawnObstacle(void);
 static void game_Finish(void);
+static void game_ShowSpeed(void);
 static void game_LoadRecord(void);
 static void game_SaveRecord(void);
 static void game_DrawCountdown(void);
@@ -150,7 +152,7 @@ void game_Start(void)
 	new_record = false;
 	random_state = HAL_GetTick() | 1U;   /* semilla distinta en cada carrera */
 	game_LoadRecord();
-	servo_SetPercent(0U);
+	game_ShowSpeed();
 
 	state = GAME_COUNTDOWN;
 	state_start_ms = HAL_GetTick();
@@ -229,7 +231,7 @@ static void game_StepRace(void)
 	}
 
 	race_time_ms = HAL_GetTick() - state_start_ms;
-	servo_SetPercent((uint8_t)speed);
+	game_ShowSpeed();
 
 	if ((distance >= GAME_TOTAL_DISTANCE) || (lives == 0U))
 	{
@@ -338,7 +340,7 @@ static void game_Finish(void)
 {
 	state = GAME_FINISHED;
 	speed = 0;
-	servo_SetPercent(0U);
+	game_ShowSpeed();
 	/* Solo cuenta para el record una carrera que llego a la meta */
 	if ((lives > 0U) && ((!record.valid) || (race_time_ms < record.time_ms)))
 	{
@@ -509,4 +511,11 @@ static int16_t game_Clamp(int32_t value, int16_t min, int16_t max)
 		return max;
 	}
 	return (int16_t)value;
+}
+
+/* Pone el servo segun la velocidad. El servo esta montado de modo que debe
+ * girar en sentido contrario al porcentaje */
+static void game_ShowSpeed(void)
+{
+	servo_SetPercent((uint8_t)(SERVO_PERCENT_MAX - (uint8_t)speed));
 }
