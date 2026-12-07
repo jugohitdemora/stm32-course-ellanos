@@ -195,8 +195,8 @@ static void game_TakeLevel(void)
 	{
 		if (capture_ReadNow(&accel))
 		{
-			sum_forward += accel.y;
-			sum_side += accel.x;
+			sum_forward += accel.x;
+			sum_side += accel.y;
 			count++;
 		}
 		HAL_Delay(2U);   /* el sensor entrega una muestra nueva cada 1 ms */
@@ -248,8 +248,8 @@ static void game_Drive(void)
 	{
 		return;
 	}
-	forward_mg = capture_ToMilliG((int32_t)accel.y - level_forward);
-	side_mg    = capture_ToMilliG((int32_t)accel.x - level_side);
+	forward_mg = capture_ToMilliG((int32_t)accel.x - level_forward);
+	side_mg    = capture_ToMilliG((int32_t)accel.y - level_side);
 
 	if (forward_mg > GAME_DEAD_ZONE_MG)
 	{
