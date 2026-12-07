@@ -17,6 +17,8 @@
  *      0x05  mes
  *      0x06  ano (00 a 99)
  *
+ *      0x08 a 0x3F  56 bytes de RAM de uso libre. Los mantiene la pila.
+ *
  *  BCD: cada digito decimal ocupa 4 bits.
  *      23 decimal -> 0x23 = 0010 0011
  ******************************************************************************
@@ -30,6 +32,7 @@
 #define DS1307_CH_BIT         0x80U    /* Clock Halt, en el registro de segundos */
 #define DS1307_SECONDS_MASK   0x7FU
 #define DS1307_HOURS_MASK     0x3FU    /* horas en formato de 24 horas */
+#define DS1307_REG_RAM        0x08U    /* primer byte de la RAM libre */
 
 static uint8_t ds1307_BcdToBin(uint8_t bcd);
 static uint8_t ds1307_BinToBcd(uint8_t bin);
@@ -84,6 +87,24 @@ bool ds1307_SetTime(const ds1307_time_t *time)
 	raw[5] = ds1307_BinToBcd(time->month);
 	raw[6] = ds1307_BinToBcd(time->year);
 	return i2c_bus_Write(DS1307_BUS, DS1307_ADDRESS, DS1307_REG_SECONDS, raw, DS1307_TIME_BYTES);
+}
+
+bool ds1307_ReadRam(uint8_t offset, uint8_t *data, uint8_t length)
+{
+	if (((uint16_t)offset + length) > DS1307_RAM_BYTES)
+	{
+		return false;
+	}
+	return i2c_bus_Read(DS1307_BUS, DS1307_ADDRESS, (uint8_t)(DS1307_REG_RAM + offset), data, length);
+}
+
+bool ds1307_WriteRam(uint8_t offset, const uint8_t *data, uint8_t length)
+{
+	if (((uint16_t)offset + length) > DS1307_RAM_BYTES)
+	{
+		return false;
+	}
+	return i2c_bus_Write(DS1307_BUS, DS1307_ADDRESS, (uint8_t)(DS1307_REG_RAM + offset), data, length);
 }
 
 /* 0x59 -> 5 x 10 + 9 = 59 */

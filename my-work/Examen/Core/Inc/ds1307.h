@@ -12,7 +12,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define DS1307_ADDRESS   0x68U
+#define DS1307_ADDRESS     0x68U
+#define DS1307_RAM_BYTES   56U     /* RAM libre que conserva la pila */
 
 /* Fecha y hora en binario normal (no BCD), hora en formato de 24 horas */
 typedef struct
@@ -34,5 +35,9 @@ bool ds1307_GetTime(ds1307_time_t *time);
 
 /* Escribe fecha y hora, y deja el oscilador encendido */
 bool ds1307_SetTime(const ds1307_time_t *time);
+
+/* Lee o escribe en la RAM libre del DS1307. offset va de 0 a 55 */
+bool ds1307_ReadRam(uint8_t offset, uint8_t *data, uint8_t length);
+bool ds1307_WriteRam(uint8_t offset, const uint8_t *data, uint8_t length);
 
 #endif /* _DS1307_H_ */
