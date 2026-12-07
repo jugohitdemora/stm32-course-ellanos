@@ -30,6 +30,9 @@ bool capture_Init(void);
  * hasta terminar (cerca de 0.5 s). Devuelve false si el sensor falla. */
 bool capture_Run(void);
 
+/* Lee una sola muestra, la mas reciente. Para mostrarla en pantalla */
+bool capture_ReadNow(mpu6050_accel_t *sample);
+
 /* Datos de la ultima rafaga */
 void capture_GetInfo(capture_info_t *info);
 

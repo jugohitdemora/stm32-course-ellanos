@@ -37,6 +37,7 @@
 #define CAPTURE_MPU_WHO_AM_I  0x68U
 #define CAPTURE_TIMEOUT_MS    1500U   /* una rafaga normal dura unos 515 ms */
 #define CAPTURE_INIT_ATTEMPTS 3U
+#define CAPTURE_RETRY_MS      2000U   /* espera antes de reintentar una lectura suelta */
 
 static int16_t capture_x[CAPTURE_SAMPLES];
 static int16_t capture_y[CAPTURE_SAMPLES];
@@ -137,6 +138,34 @@ bool capture_Run(void)
 	capture_info.duration_ms = HAL_GetTick() - first_ms;
 	capture_info.valid = (count == CAPTURE_SAMPLES);
 	return capture_info.valid;
+}
+
+/* Si el sensor esta caido, intenta levantarlo una sola vez cada 2 s. Asi
+ * una falla del bus no frena el lazo principal en cada llamada */
+bool capture_ReadNow(mpu6050_accel_t *sample)
+{
+	static uint32_t last_retry_ms = 0U;
+
+	if (!sensor_ready)
+	{
+		if ((HAL_GetTick() - last_retry_ms) < CAPTURE_RETRY_MS)
+		{
+			return false;
+		}
+		last_retry_ms = HAL_GetTick();
+		sensor_ready = capture_TryInit();
+		if (!sensor_ready)
+		{
+			return false;
+		}
+	}
+	if (!mpu6050_ReadAccel(sample))
+	{
+		sensor_ready = false;
+		last_retry_ms = HAL_GetTick();
+		return false;
+	}
+	return true;
 }
 
 void capture_GetInfo(capture_info_t *info)
