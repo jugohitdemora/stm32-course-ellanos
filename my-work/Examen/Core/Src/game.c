@@ -10,7 +10,8 @@
  *  y hacia los lados mueve el carro. Hay que recorrer una distancia fija en
  *  el menor tiempo, esquivando obstaculos. Hay tres vidas: cada choque quita
  *  una, deja el carro quieto y la pantalla da un destello (se invierte
- *  durante un paso). Sin vidas se acaba la carrera.
+ *  durante un paso). Sin vidas se acaba la carrera. De vez en cuando baja
+ *  un corazon en lugar de un obstaculo: tocarlo devuelve una vida.
  *
  *      +------------------+---------+
  *      | :    :  ##  :    | TIEMPO  |     pista de 4 carriles a la izquierda
@@ -64,6 +65,8 @@
 #define GAME_OBSTACLE_HEIGHT  8
 #define GAME_OBSTACLE_MARGIN  3      /* (18 - 12) / 2: centra en el carril */
 #define GAME_SPAWN_DISTANCE   400    /* distancia entre obstaculos         */
+#define GAME_HEART_WIDTH      11U
+#define GAME_HEART_ROWS       8U
 
 /* ---- Movimiento ---- */
 #define GAME_SPEED_MAX        100
@@ -96,6 +99,7 @@ typedef struct
 	bool    active;
 	uint8_t lane;
 	int16_t y;      /* fila de arriba. Negativa mientras entra a la pantalla */
+	bool    is_life;   /* true: es un corazon que da una vida, no un obstaculo */
 } game_obstacle_t;
 
 typedef struct
@@ -124,6 +128,23 @@ static uint32_t        random_state = 1U;
 static game_obstacle_t obstacles[GAME_OBSTACLES];
 static game_record_t   record = { false, 0U, 0U, 0U, 0U, 0U };
 
+/* Dibujo del corazon: una fila por elemento. El bit 10 es la columna de la
+ * izquierda y el bit 0 la de la derecha
+ *
+ *      .###...###.
+ *      #####.#####
+ *      ###########
+ *      .#########.
+ *      ..#######..
+ *      ...#####...
+ *      ....###....
+ *      .....#.....
+ */
+static const uint16_t heart_rows[GAME_HEART_ROWS] =
+{
+	0x38EU, 0x7DFU, 0x7FFU, 0x3FEU, 0x1FCU, 0x0F8U, 0x070U, 0x020U
+};
+
 static void game_TakeLevel(void);
 static void game_StepRace(void);
 static void game_Drive(void);
@@ -137,6 +158,7 @@ static void game_SaveRecord(void);
 static void game_DrawCountdown(void);
 static void game_DrawRace(void);
 static void game_DrawFinish(void);
+static void game_DrawHeart(uint8_t x, uint8_t y);
 static int16_t game_Clamp(int32_t value, int16_t min, int16_t max);
 
 void game_Start(void)
@@ -313,19 +335,31 @@ static void game_MoveObstacles(int16_t pixels)
 		            (obstacles[i].y < (GAME_CAR_Y + GAME_CAR_HEIGHT));
 		if (overlap_x && overlap_y)
 		{
-			speed = 0;
 			obstacles[i].active = false;
-			game_SetFlash(true);
-			if (lives > 0U)
+			if (obstacles[i].is_life)
 			{
-				lives--;
+				if (lives < GAME_LIVES)
+				{
+					lives++;
+				}
+			}
+			else
+			{
+				speed = 0;
+				game_SetFlash(true);
+				if (lives > 0U)
+				{
+					lives--;
+				}
 			}
 		}
 	}
 }
 
 /* Pone un obstaculo arriba, en un carril al azar. El generador es un
- * congruencial lineal: multiplica, suma y toma dos bits altos (0 a 3) */
+ * congruencial lineal: multiplica, suma y toma dos bits altos (0 a 3) para
+ * el carril. Otros tres bits (0 a 7) deciden si es un corazon: sale cuando
+ * valen 0, es decir, una de cada ocho veces */
 static void game_SpawnObstacle(void)
 {
 	uint8_t i;
@@ -337,6 +371,7 @@ static void game_SpawnObstacle(void)
 		{
 			obstacles[i].active = true;
 			obstacles[i].lane = (uint8_t)((random_state >> 16) & 0x03U);
+			obstacles[i].is_life = (((random_state >> 18) & 0x07U) == 0U);
 			obstacles[i].y = -GAME_OBSTACLE_HEIGHT;
 			return;
 		}
@@ -436,6 +471,7 @@ static void game_DrawRace(void)
 	uint8_t lane;
 	uint8_t y;
 	uint8_t i;
+	uint8_t obstacle_x;
 	uint8_t dash_offset = (uint8_t)((distance / GAME_PIXELS_DIVIDER) % GAME_DASH_PERIOD);
 
 	ssd1306_Clear();
@@ -459,8 +495,15 @@ static void game_DrawRace(void)
 	{
 		if (obstacles[i].active && (obstacles[i].y >= 0))
 		{
-			ssd1306_FillRect((uint8_t)(GAME_ROAD_LEFT + (obstacles[i].lane * GAME_LANE_WIDTH) + GAME_OBSTACLE_MARGIN),
-			                 (uint8_t)obstacles[i].y, GAME_OBSTACLE_WIDTH, GAME_OBSTACLE_HEIGHT, true);
+			obstacle_x = (uint8_t)(GAME_ROAD_LEFT + (obstacles[i].lane * GAME_LANE_WIDTH) + GAME_OBSTACLE_MARGIN);
+			if (obstacles[i].is_life)
+			{
+				game_DrawHeart(obstacle_x, (uint8_t)obstacles[i].y);
+			}
+			else
+			{
+				ssd1306_FillRect(obstacle_x, (uint8_t)obstacles[i].y, GAME_OBSTACLE_WIDTH, GAME_OBSTACLE_HEIGHT, true);
+			}
 		}
 	}
 
@@ -544,5 +587,24 @@ static void game_SetFlash(bool on)
 	{
 		flash_on = on;
 		(void)ssd1306_SetInverted(on);
+	}
+}
+
+/* Dibuja el corazon con la esquina superior izquierda en (x, y). Recorre la
+ * tabla fila por fila y enciende el pixel de cada bit en 1 */
+static void game_DrawHeart(uint8_t x, uint8_t y)
+{
+	uint8_t row;
+	uint8_t column;
+
+	for (row = 0U; row < GAME_HEART_ROWS; row++)
+	{
+		for (column = 0U; column < GAME_HEART_WIDTH; column++)
+		{
+			if (((heart_rows[row] >> (GAME_HEART_WIDTH - 1U - column)) & 0x01U) != 0U)
+			{
+				ssd1306_DrawPixel((uint8_t)(x + column), (uint8_t)(y + row), true);
+			}
+		}
 	}
 }
