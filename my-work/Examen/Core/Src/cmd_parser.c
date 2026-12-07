@@ -34,9 +34,13 @@ typedef struct
 
 static const cmd_entry_t cmd_table[] =
 {
-	{ "help",    CMD_HELP    },
-	{ "mco_src", CMD_MCO_SRC },
-	{ "mco_div", CMD_MCO_DIV },
+	{ "help",        CMD_HELP        },
+	{ "mco_src",     CMD_MCO_SRC     },
+	{ "mco_div",     CMD_MCO_DIV     },
+	{ "rtc_time",    CMD_RTC_TIME    },
+	{ "rtc_date",    CMD_RTC_DATE    },
+	{ "rtc_settime", CMD_RTC_SETTIME },
+	{ "rtc_setdate", CMD_RTC_SETDATE },
 };
 
 /* Numero de entradas: tamano de la tabla entre el tamano de una entrada */

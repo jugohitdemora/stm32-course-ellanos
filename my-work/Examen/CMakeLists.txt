@@ -47,6 +47,7 @@ set(HAL_SOURCES
   ${HAL_DIR}/Src/stm32f4xx_hal_tim.c
   ${HAL_DIR}/Src/stm32f4xx_hal_tim_ex.c
   ${HAL_DIR}/Src/stm32f4xx_hal_uart.c
+  ${HAL_DIR}/Src/stm32f4xx_hal_i2c.c
 )
 
 target_sources(${PROJECT_NAME} PRIVATE
@@ -75,5 +76,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   ${CMAKE_SOURCE_DIR}/Core/Src/mco.c
   ${CMAKE_SOURCE_DIR}/Core/Src/cmd_parser.c
   ${CMAKE_SOURCE_DIR}/Core/Src/commands.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/i2c_bus.c
+  ${CMAKE_SOURCE_DIR}/Core/Src/ds1307.c
   ${CMAKE_SOURCE_DIR}/Core/Src/app.c
 )

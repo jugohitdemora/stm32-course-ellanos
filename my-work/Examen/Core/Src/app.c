@@ -8,19 +8,25 @@
  *
  *  Parte 1: procesador a 100 MHz, LED de estado y salida MCO1.
  *  Parte 2: comandos por la consola, con recepcion por DMA.
+ *  Parte 3: reloj de tiempo real DS1307 en el bus I2C 1.
  *
  *  El lazo principal espera una linea, la parte en comando y argumentos, y
  *  la ejecuta. Escriba help en la consola para ver los comandos.
  ******************************************************************************
  */
+#include <stdbool.h>
 #include "stm32f4xx_hal.h"
 #include "app.h"
 #include "cmd_parser.h"
 #include "commands.h"
 #include "console.h"
+#include "ds1307.h"
+#include "i2c_bus.h"
 #include "mco.h"
 
 #define APP_PROMPT   "> "
+
+static void app_StartRtc(void);
 
 void app_Init(void)
 {
@@ -31,6 +37,7 @@ void app_Init(void)
 	              (unsigned long)HAL_RCC_GetPCLK1Freq(),
 	              (unsigned long)HAL_RCC_GetPCLK2Freq());
 	mco_Init();
+	app_StartRtc();
 	console_Print("Escriba help para ver los comandos\r\n" APP_PROMPT);
 }
 
@@ -48,4 +55,27 @@ void app_Loop(void)
 		commands_Execute(&cmd);
 	}
 	console_Print(APP_PROMPT);
+}
+
+/* El bus 1 ya tiene resistencias de pull-up en el modulo OLED, por eso las
+ * internas quedan apagadas. Un DS1307 sin pila arranca con el oscilador
+ * detenido y hay que encenderlo. */
+static void app_StartRtc(void)
+{
+	bool was_halted = false;
+
+	if (!i2c_bus_Init(I2C_BUS_1, false))
+	{
+		console_Print("error: el bus I2C 1 no inicio\r\n");
+		return;
+	}
+	if (!ds1307_Start(&was_halted))
+	{
+		console_Print("error: el RTC no responde\r\n");
+		return;
+	}
+	if (was_halted)
+	{
+		console_Print("RTC: estaba detenido, ponga la hora con rtc_settime\r\n");
+	}
 }
