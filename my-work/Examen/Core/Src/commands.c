@@ -13,6 +13,8 @@
  *      rtc_date                fecha del DS1307
  *      rtc_settime <h> <m> <s> pone la hora (24 horas)
  *      rtc_setdate <d> <m> <a> pone la fecha (ano de 0 a 99)
+ *      acc_capture             toma 512 muestras del acelerometro a 1 kHz
+ *      acc_data                imprime las 512 muestras de la ultima rafaga
  *
  *  Un switch llama al manejador de cada comando. No se usan punteros a
  *  funcion (regla 9 de "The Power of 10").
@@ -21,6 +23,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include "capture.h"
 #include "commands.h"
 #include "console.h"
 #include "ds1307.h"
@@ -33,6 +36,8 @@ static void commands_PrintMco(void);
 static void commands_RtcShow(bool show_date);
 static void commands_RtcSet(const cmd_t *cmd, bool set_date);
 static bool commands_ParseThree(const cmd_t *cmd, uint8_t *values);
+static void commands_AccCapture(void);
+static void commands_AccData(void);
 
 void commands_Execute(const cmd_t *cmd)
 {
@@ -65,6 +70,12 @@ void commands_Execute(const cmd_t *cmd)
 		case CMD_RTC_SETDATE:
 			commands_RtcSet(cmd, true);
 			break;
+		case CMD_ACC_CAPTURE:
+			commands_AccCapture();
+			break;
+		case CMD_ACC_DATA:
+			commands_AccData();
+			break;
 		case CMD_UNKNOWN:
 		default:
 			console_Print("error: comando desconocido '%s' (escriba help)\r\n", cmd->name);
@@ -82,6 +93,8 @@ static void commands_Help(void)
 	console_Print("  rtc_date                 muestra la fecha\r\n");
 	console_Print("  rtc_settime <h> <m> <s>  pone la hora, formato de 24 h\r\n");
 	console_Print("  rtc_setdate <d> <m> <a>  pone la fecha, ano de 0 a 99\r\n");
+	console_Print("  acc_capture              toma 512 muestras a 1 kHz\r\n");
+	console_Print("  acc_data                 imprime la ultima rafaga\r\n");
 }
 
 static void commands_RtcShow(bool show_date)
@@ -231,4 +244,72 @@ static void commands_PrintMco(void)
 	console_Print("MCO1 en PA8: %s / %u -> %lu Hz\r\n",
 	              names[mco_GetSource()], (unsigned)mco_GetPrescaler(),
 	              (unsigned long)mco_GetFrequencyHz());
+	if (mco_DisturbsI2c())
+	{
+		console_Print("aviso: por encima de 8 MHz MCO1 puede interferir con el acelerometro\r\n");
+	}
+}
+
+/* Toma la rafaga y resume cada eje: promedio, minimo y maximo en mg */
+static void commands_AccCapture(void)
+{
+	static const char axis_names[3] = { 'x', 'y', 'z' };
+	capture_info_t info;
+	mpu6050_accel_t sample;
+	int32_t value[3];
+	int32_t sum[3] = { 0, 0, 0 };
+	int32_t min[3] = { INT16_MAX, INT16_MAX, INT16_MAX };
+	int32_t max[3] = { INT16_MIN, INT16_MIN, INT16_MIN };
+	uint16_t i;
+	uint8_t axis;
+
+	if (!capture_Run())
+	{
+		console_Print("error: el acelerometro no entrego las muestras\r\n");
+		return;
+	}
+	for (i = 0U; i < CAPTURE_SAMPLES; i++)
+	{
+		capture_GetSample(i, &sample);
+		value[0] = sample.x;
+		value[1] = sample.y;
+		value[2] = sample.z;
+		for (axis = 0U; axis < 3U; axis++)
+		{
+			sum[axis] += value[axis];
+			min[axis] = (value[axis] < min[axis]) ? value[axis] : min[axis];
+			max[axis] = (value[axis] > max[axis]) ? value[axis] : max[axis];
+		}
+	}
+	capture_GetInfo(&info);
+	console_Print("%u muestras en %lu ms, perdidas: %lu\r\n", (unsigned)CAPTURE_SAMPLES,
+	              (unsigned long)info.duration_ms, (unsigned long)info.missed);
+	for (axis = 0U; axis < 3U; axis++)
+	{
+		console_Print("  %c: promedio %ld mg, min %ld mg, max %ld mg\r\n", axis_names[axis],
+		              (long)capture_ToMilliG(sum[axis] / (int32_t)CAPTURE_SAMPLES),
+		              (long)capture_ToMilliG(min[axis]), (long)capture_ToMilliG(max[axis]));
+	}
+}
+
+/* Una linea por muestra, separada por comas, lista para graficar */
+static void commands_AccData(void)
+{
+	capture_info_t info;
+	mpu6050_accel_t sample;
+	uint16_t i;
+
+	capture_GetInfo(&info);
+	if (!info.valid)
+	{
+		console_Print("error: no hay rafaga, use acc_capture primero\r\n");
+		return;
+	}
+	console_Print("n,x_mg,y_mg,z_mg\r\n");
+	for (i = 0U; i < CAPTURE_SAMPLES; i++)
+	{
+		capture_GetSample(i, &sample);
+		console_Print("%u,%ld,%ld,%ld\r\n", (unsigned)i, (long)capture_ToMilliG(sample.x),
+		              (long)capture_ToMilliG(sample.y), (long)capture_ToMilliG(sample.z));
+	}
 }

@@ -9,6 +9,7 @@
  *  Parte 1: procesador a 100 MHz, LED de estado y salida MCO1.
  *  Parte 2: comandos por la consola, con recepcion por DMA.
  *  Parte 3: reloj de tiempo real DS1307 en el bus I2C 1.
+ *  Parte 4: acelerometro MPU-6050, captura por rafaga.
  *
  *  El lazo principal espera una linea, la parte en comando y argumentos, y
  *  la ejecuta. Escriba help en la consola para ver los comandos.
@@ -17,6 +18,7 @@
 #include <stdbool.h>
 #include "stm32f4xx_hal.h"
 #include "app.h"
+#include "capture.h"
 #include "cmd_parser.h"
 #include "commands.h"
 #include "console.h"
@@ -38,6 +40,10 @@ void app_Init(void)
 	              (unsigned long)HAL_RCC_GetPCLK2Freq());
 	mco_Init();
 	app_StartRtc();
+	if (!capture_Init())
+	{
+		console_Print("error: el acelerometro no responde\r\n");
+	}
 	console_Print("Escriba help para ver los comandos\r\n" APP_PROMPT);
 }
 

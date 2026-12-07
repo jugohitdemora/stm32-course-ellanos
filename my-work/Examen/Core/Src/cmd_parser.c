@@ -41,6 +41,8 @@ static const cmd_entry_t cmd_table[] =
 	{ "rtc_date",    CMD_RTC_DATE    },
 	{ "rtc_settime", CMD_RTC_SETTIME },
 	{ "rtc_setdate", CMD_RTC_SETDATE },
+	{ "acc_capture", CMD_ACC_CAPTURE },
+	{ "acc_data",    CMD_ACC_DATA    },
 };
 
 /* Numero de entradas: tamano de la tabla entre el tamano de una entrada */
